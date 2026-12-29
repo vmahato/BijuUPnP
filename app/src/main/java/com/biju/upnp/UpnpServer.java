@@ -49,7 +49,12 @@ final class UpnpServer {
         if (lans.isEmpty()) throw new IOException("Connect to Wi-Fi or turn on Hotspot first");
         nif = lans.get(0).getKey();
         ip = lans.get(0).getValue();
-        try { http = new ServerSocket(8200, 50, ip); } catch (IOException e) { http = new ServerSocket(0, 50, ip); }
+        int port = Shares.port(ctx);
+        try { http = new ServerSocket(port, 50, ip); }
+        catch (IOException e) {
+            if (port != 8200) throw new IOException("Port " + port + " is busy, choose another");
+            http = new ServerSocket(0, 50, ip); // default port busy: use any free one
+        }
         base = "http://" + ip.getHostAddress() + ":" + http.getLocalPort();
         ssdp = new MulticastSocket(1900);
         ssdp.joinGroup(new InetSocketAddress("239.255.255.250", 1900), nif);

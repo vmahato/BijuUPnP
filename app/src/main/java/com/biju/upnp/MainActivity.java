@@ -52,7 +52,8 @@ public class MainActivity extends AppCompatActivity {
             @Override public void onPageSelected(int position) { refresh(); }
         });
         String[] names = {"Server", "Folders", "Options"};
-        new TabLayoutMediator(tabs, pager, (tab, position) -> tab.setText(names[position])).attach();
+        int[] icons = {R.drawable.ic_server, R.drawable.ic_folder, R.drawable.ic_settings};
+        new TabLayoutMediator(tabs, pager, (tab, position) -> tab.setIcon(icons[position]).setContentDescription(names[position])).attach();
         setContentView(root);
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
         else if (!hasStorage()) askStorage();
@@ -105,6 +106,27 @@ public class MainActivity extends AppCompatActivity {
         return view;
     }
 
+    /** Text field with a save icon button on its right. */
+    private View inputRow(EditText input, String label, View.OnClickListener onSave) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
+        MaterialButton save = button("", onSave);
+        save.setIconResource(R.drawable.ic_save);
+        save.setIconPadding(0);
+        save.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
+        save.setContentDescription(label);
+        save.setMinWidth(0);
+        save.setMinimumWidth(0);
+        int p = (int) (12 * getResources().getDisplayMetrics().density);
+        save.setPadding(p, 0, p, 0);
+        row.addView(save, new LinearLayout.LayoutParams(-2, -2));
+        return row;
+    }
+    private void saved() {
+        Toast.makeText(this, ServerService.url == null ? "Saved" : "Saved. Restart from the Server tab to apply.", Toast.LENGTH_SHORT).show();
+    }
+
     private View serverPage() {
         LinearLayout l = column();
         l.setGravity(Gravity.CENTER);
@@ -149,7 +171,7 @@ public class MainActivity extends AppCompatActivity {
         toggle.setEnabled(run || network);
         status.setText(run ? "Running: " + ServerService.startedName + "\n" + url : "Server is stopped");
         show(!network, networkNote);
-        show(run && network && (!sameAddress || !Shares.name(this).equals(ServerService.startedName)), restartNote, restart);
+        show(run && network && (!sameAddress || !Shares.name(this).equals(ServerService.startedName) || Shares.port(this) != ServerService.startedPort), restartNote, restart);
         show(run && !getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()), batteryNote, battery);
     }
     private View foldersPage() {
@@ -176,13 +198,24 @@ public class MainActivity extends AppCompatActivity {
         EditText name = new EditText(this);
         name.setSingleLine();
         name.setText(Shares.name(this));
-        l.addView(name);
-        l.addView(compact(button("Save name", v -> {
+        l.addView(inputRow(name, "Save name", v -> {
             String n = name.getText().toString().trim();
             if (n.isEmpty()) return;
             Shares.prefs(this).edit().putString("name", n).apply();
-            Toast.makeText(this, ServerService.url == null ? "Saved" : "Saved. Restart from the Server tab to apply.", Toast.LENGTH_SHORT).show();
-        })));
+            saved();
+        }));
+        l.addView(text("Port number (1024 to 65535)"));
+        EditText port = new EditText(this);
+        port.setSingleLine();
+        port.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        port.setText(String.valueOf(Shares.port(this)));
+        l.addView(inputRow(port, "Save port", v -> {
+            int n = 0;
+            try { n = Integer.parseInt(port.getText().toString().trim()); } catch (NumberFormatException ignored) {}
+            if (n < 1024 || n > 65535) { port.setError("Enter 1024 to 65535"); return; }
+            Shares.prefs(this).edit().putInt("port", n).apply();
+            saved();
+        }));
         ScrollView s = new ScrollView(this);
         s.addView(l);
         return s;

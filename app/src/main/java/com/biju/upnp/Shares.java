@@ -10,6 +10,7 @@ final class Shares {
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("s", 0); }
     static boolean on(Context c, String key) { return prefs(c).getBoolean(key, key.equals("selected")); }
     static String name(Context c) { return prefs(c).getString("name", "Biju's UPnP (" + Build.MODEL + ")"); }
+    static int port(Context c) { return prefs(c).getInt("port", 8200); }
     static Set<String> folders(Context c) { return new TreeSet<>(prefs(c).getStringSet("folders", new HashSet<>())); }
     static List<File> volumes(Context c) {
         List<File> out = new ArrayList<>();

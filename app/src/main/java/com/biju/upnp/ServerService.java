@@ -9,6 +9,7 @@ import android.widget.Toast;
 public class ServerService extends Service {
     static String url;               // null when stopped
     static String startedName;
+    static int startedPort;
     static Runnable listener;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private UpnpServer server;
@@ -52,6 +53,7 @@ public class ServerService extends Service {
         try {
             UpnpServer s = new UpnpServer(getApplicationContext());
             startedName = Shares.name(this);
+            startedPort = Shares.port(this);
             s.start();
             server = s;
             url = s.base;
