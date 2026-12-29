@@ -6,6 +6,9 @@ import android.os.*;
 import android.provider.Settings;
 import android.view.*;
 import android.widget.*;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.viewpager2.widget.ViewPager2;
+import com.google.android.material.tabs.TabLayoutMediator;
 import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -24,6 +27,7 @@ public class MainActivity extends AppCompatActivity {
         public void run() { updateServerTab(); handler.postDelayed(this, 2000); }
     };
     private LinearLayout list;
+    private MaterialSwitch selectedSwitch;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -33,17 +37,22 @@ public class MainActivity extends AppCompatActivity {
         root.addView(title);
         TabLayout tabs = new TabLayout(this);
         root.addView(tabs);
-        FrameLayout frame = new FrameLayout(this);
-        root.addView(frame, new LinearLayout.LayoutParams(-1, 0, 1));
+        ViewPager2 pager = new ViewPager2(this); // swipe left/right between tabs
+        root.addView(pager, new LinearLayout.LayoutParams(-1, 0, 1));
         View[] pages = {serverPage(), foldersPage(), optionsPage()};
-        for (View p : pages) { frame.addView(p); p.setVisibility(View.GONE); }
-        pages[0].setVisibility(View.VISIBLE);
-        for (String s : new String[]{"Server", "Folders", "Options"}) tabs.addTab(tabs.newTab().setText(s));
-        tabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
-            public void onTabSelected(TabLayout.Tab t) { pages[t.getPosition()].setVisibility(View.VISIBLE); refresh(); }
-            public void onTabUnselected(TabLayout.Tab t) { pages[t.getPosition()].setVisibility(View.GONE); }
-            public void onTabReselected(TabLayout.Tab t) {}
+        for (View p : pages) p.setLayoutParams(new ViewGroup.LayoutParams(-1, -1));
+        pager.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int type) { return new RecyclerView.ViewHolder(pages[type]) {}; }
+            public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {}
+            public int getItemViewType(int position) { return position; }
+            public int getItemCount() { return pages.length; }
         });
+        pager.setOffscreenPageLimit(pages.length - 1);
+        pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
+            @Override public void onPageSelected(int position) { refresh(); }
+        });
+        String[] names = {"Server", "Folders", "Options"};
+        new TabLayoutMediator(tabs, pager, (tab, position) -> tab.setText(names[position])).attach();
         setContentView(root);
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
         else if (!hasStorage()) askStorage();
@@ -88,6 +97,14 @@ public class MainActivity extends AppCompatActivity {
         return b;
     }
 
+    /** Keeps a button only as wide as its label, centred. */
+    private static <T extends View> T compact(T view) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+        p.gravity = Gravity.CENTER_HORIZONTAL;
+        view.setLayoutParams(p);
+        return view;
+    }
+
     private View serverPage() {
         LinearLayout l = column();
         l.setGravity(Gravity.CENTER);
@@ -101,9 +118,9 @@ public class MainActivity extends AppCompatActivity {
         });
         networkNote = text("\u26A0 Connect to Wi-Fi or turn on Hotspot.");
         restartNote = text("\u26A0 Restart the server to apply changes.");
-        restart = button("Restart server", v -> startForegroundService(new Intent(this, ServerService.class).setAction("RESTART")));
+        restart = compact(button("Restart server", v -> startForegroundService(new Intent(this, ServerService.class).setAction("RESTART"))));
         batteryNote = text("\u26A0 Battery optimisation is on. The server may stop in the background. Disable it for this app.");
-        battery = button("Disable battery optimisation", v -> openBatterySetting());
+        battery = compact(button("Disable battery optimisation", v -> openBatterySetting()));
         for (View view : new View[]{networkNote, status, toggle, restartNote, restart, batteryNote, battery}) {
             if (view instanceof TextView && !(view instanceof MaterialButton)) ((TextView) view).setGravity(Gravity.CENTER);
             l.addView(view);
@@ -137,7 +154,7 @@ public class MainActivity extends AppCompatActivity {
     }
     private View foldersPage() {
         LinearLayout l = column();
-        l.addView(button("Add folder", v -> { if (hasStorage()) pick(null); else askStorage(); }));
+        l.addView(compact(button("Add folder", v -> { if (hasStorage()) pick(null); else askStorage(); })));
         list = column();
         ScrollView s = new ScrollView(this);
         s.addView(list);
@@ -149,7 +166,8 @@ public class MainActivity extends AppCompatActivity {
         String[][] options = {{"all", "All storage folders"}, {"selected", "Selected folders"}, {"media", "All media files"}, {"hidden", "Show hidden files and folders"}};
         for (String[] o : options) {
             MaterialSwitch s = new MaterialSwitch(this);
-            s.setTag(o[0]); s.setText(o[1]); s.setPadding(0, 24, 0, 24);
+            if (o[0].equals("selected")) selectedSwitch = s;
+            s.setText(o[1]); s.setPadding(0, 24, 0, 24);
             s.setChecked(Shares.on(this, o[0]));
             s.setOnCheckedChangeListener((v, checked) -> { Shares.prefs(this).edit().putBoolean(o[0], checked).apply(); refresh(); });
             l.addView(s);
@@ -159,12 +177,12 @@ public class MainActivity extends AppCompatActivity {
         name.setSingleLine();
         name.setText(Shares.name(this));
         l.addView(name);
-        l.addView(button("Save name", v -> {
+        l.addView(compact(button("Save name", v -> {
             String n = name.getText().toString().trim();
             if (n.isEmpty()) return;
             Shares.prefs(this).edit().putString("name", n).apply();
             Toast.makeText(this, ServerService.url == null ? "Saved" : "Saved. Restart from the Server tab to apply.", Toast.LENGTH_SHORT).show();
-        }));
+        })));
         ScrollView s = new ScrollView(this);
         s.addView(l);
         return s;
@@ -188,7 +206,7 @@ public class MainActivity extends AppCompatActivity {
             Set<String> f = Shares.folders(this);
             f.add(dir.getPath());
             Shares.prefs(this).edit().putStringSet("folders", f).putBoolean("selected", true).apply();
-            ((MaterialSwitch) getWindow().getDecorView().findViewWithTag("selected")).setChecked(true);
+            selectedSwitch.setChecked(true);
             refresh();
         });
         d.show();
