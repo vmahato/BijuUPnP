@@ -1,0 +1,54 @@
+package com.biju.upnp;
+import android.app.*;
+import android.content.*;
+import android.content.pm.ServiceInfo;
+import android.net.wifi.WifiManager;
+import android.os.*;
+import android.widget.Toast;
+
+public class ServerService extends Service {
+    static String url;               // null when stopped
+    static Runnable listener;
+    private UpnpServer server;
+    private WifiManager.MulticastLock multicast;
+    private WifiManager.WifiLock wifi;
+    private PowerManager.WakeLock wake;
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public int onStartCommand(Intent i, int flags, int id) {
+        if (i != null && "STOP".equals(i.getAction())) { stopSelf(); return START_NOT_STICKY; }
+        getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("srv", "Server", NotificationManager.IMPORTANCE_LOW));
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, ServerService.class).setAction("STOP"), PendingIntent.FLAG_IMMUTABLE);
+        Notification n = new Notification.Builder(this, "srv").setSmallIcon(R.drawable.ic_fg).setContentTitle(Shares.name(this))
+            .setContentText("Media server is running").setContentIntent(open).setOngoing(true)
+            .addAction(new Notification.Action.Builder(null, "Stop", stop).build()).build();
+        if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        else startForeground(1, n);
+        if (server == null) try {
+            WifiManager w = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+            multicast = w.createMulticastLock("upnp"); multicast.acquire();
+            wifi = w.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "upnp"); wifi.acquire();
+            wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "upnp:srv"); wake.acquire();
+            UpnpServer s = new UpnpServer(getApplicationContext());
+            s.start();
+            server = s;
+            url = s.base;
+            if (listener != null) listener.run();
+        } catch (Exception e) {
+            Toast.makeText(this, "Could not start: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            stopSelf();
+        }
+        return START_STICKY;
+    }
+
+    @Override public void onDestroy() {
+        if (server != null) server.stop();
+        if (multicast != null && multicast.isHeld()) multicast.release();
+        if (wifi != null && wifi.isHeld()) wifi.release();
+        if (wake != null && wake.isHeld()) wake.release();
+        url = null;
+        if (listener != null) listener.run();
+    }
+}

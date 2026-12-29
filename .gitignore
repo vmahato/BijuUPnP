@@ -1,0 +1,8 @@
+*.keystore
+*.jks
+*.pem
+my.keystore.txt
+local.properties
+.gradle/
+.idea/
+build/

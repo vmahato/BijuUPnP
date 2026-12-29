@@ -1,0 +1,5 @@
+<resources>
+  <string name="app_name">Biju\'s UPnP</string>
+  <color name="ic_bg">#6750A4</color>
+  <style name="App" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar"/>
+</resources>
