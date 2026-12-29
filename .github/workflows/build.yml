@@ -37,5 +37,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v1.0.$((100 + GITHUB_RUN_NUMBER))"
-          gh release create "$TAG" out/*.apk --target "$GITHUB_SHA" --title "Biju's UPnP $TAG" --generate-notes \
+          # Newest section of CHANGELOG.md becomes the "What's new" text
+          awk '/^## /{n++} n==1' CHANGELOG.md > notes.md
+          gh release create "$TAG" out/*.apk --target "$GITHUB_SHA" --title "Biju's UPnP $TAG" --notes-file notes.md \
             || gh release upload "$TAG" out/*.apk --clobber
