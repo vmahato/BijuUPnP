@@ -7,6 +7,7 @@ A UPnP media server for Android. Share videos, music and pictures with devices o
 - Share all storage, selected folders and/or all media; optional hidden files
 - Warnings for no Wi-Fi/Hotspot and battery optimisation; one-tap restart when needed
 - Remove shared folders with one tap
+- Swipe left or right to switch tabs
 - Editable server name; Material theme
 - Android 8.0 or later; one APK for all devices
 
@@ -50,9 +51,6 @@ Push to the repo, or use **Actions > Build APK > Run workflow**.
 Use Gradle 8.7 and JDK 17. Choose **Build > Generate Signed App Bundle / APK > APK**, select `my.keystore`,
 enter the password and alias `vmahato`, and pick **release**.
 Local builds have version code 101. To install over a newer GitHub build, raise the `'1'` in `app/build.gradle`.
-
-## Releasing an update
-Add a new `## ` section at the **top** of `CHANGELOG.md`, then commit and push. It appears in the GitHub release.
 
 ## Code map
 - `Shares.java`: options and sharing rules
