@@ -8,6 +8,7 @@ A UPnP media server for Android. Share videos, music and pictures with devices o
 - Warnings for no Wi-Fi/Hotspot and battery optimisation; one-tap restart when needed
 - Remove shared folders with one tap
 - Swipe left or right to switch tabs
+- Custom port number (default 8200)
 - Editable server name; Material theme
 - Android 8.0 or later; one APK for all devices
 
@@ -19,7 +20,7 @@ A UPnP media server for Android. Share videos, music and pictures with devices o
 
 Share only on trusted networks: anyone on the same network can browse your shared files.
 If the server stops with the screen off, set the app's battery use to Unrestricted.
-If you change networks or the server name, tap **Restart server**.
+If you change networks or the server name or port, tap **Restart server**.
 
 See [CHANGELOG.md](CHANGELOG.md) for what's new.
 
