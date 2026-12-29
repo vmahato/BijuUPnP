@@ -16,7 +16,13 @@ import java.util.*;
 
 public class MainActivity extends AppCompatActivity {
     private TextView status;
-    private MaterialButton toggle;
+    private MaterialButton toggle, restart, battery;
+    private TextView networkNote, restartNote, batteryNote;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    // Re-check Wi-Fi/hotspot every 2 seconds while the app is visible
+    private final Runnable poll = new Runnable() {
+        public void run() { updateServerTab(); handler.postDelayed(this, 2000); }
+    };
     private LinearLayout list;
 
     @Override protected void onCreate(Bundle b) {
@@ -42,8 +48,8 @@ public class MainActivity extends AppCompatActivity {
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
         else if (!hasStorage()) askStorage();
     }
-    @Override protected void onResume() { super.onResume(); ServerService.listener = this::refresh; refresh(); }
-    @Override protected void onPause() { ServerService.listener = null; super.onPause(); }
+    @Override protected void onResume() { super.onResume(); ServerService.listener = this::refresh; refresh(); handler.post(poll); }
+    @Override protected void onPause() { ServerService.listener = null; handler.removeCallbacks(poll); super.onPause(); }
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
         super.onRequestPermissionsResult(code, p, r);
         if (code == 2 && !hasStorage()) askStorage();
@@ -93,9 +99,41 @@ public class MainActivity extends AppCompatActivity {
             else if (!hasStorage()) askStorage();
             else startForegroundService(i);
         });
-        l.addView(status);
-        l.addView(toggle);
-        return l;
+        networkNote = text("\u26A0 Connect to Wi-Fi or turn on Hotspot.");
+        restartNote = text("\u26A0 Restart the server to apply changes.");
+        restart = button("Restart server", v -> startForegroundService(new Intent(this, ServerService.class).setAction("RESTART")));
+        batteryNote = text("\u26A0 Battery optimisation is on. The server may stop in the background. Disable it for this app.");
+        battery = button("Disable battery optimisation", v -> openBatterySetting());
+        for (View view : new View[]{networkNote, status, toggle, restartNote, restart, batteryNote, battery}) {
+            if (view instanceof TextView && !(view instanceof MaterialButton)) ((TextView) view).setGravity(Gravity.CENTER);
+            l.addView(view);
+        }
+        ScrollView s = new ScrollView(this);
+        s.setFillViewport(true);
+        s.addView(l);
+        return s;
+    }
+    private void openBatterySetting() {
+        Uri app = Uri.parse("package:" + getPackageName());
+        try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, app)); }
+        catch (ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)); }
+    }
+    private static void show(boolean visible, View... views) {
+        for (View v : views) v.setVisibility(visible ? View.VISIBLE : View.GONE);
+    }
+    private void updateServerTab() {
+        String url = ServerService.url;
+        boolean run = url != null, network = false, sameAddress = false;
+        for (Map.Entry<?, java.net.InetAddress> e : UpnpServer.lans()) {
+            network = true;
+            if (run && url.startsWith("http://" + e.getValue().getHostAddress() + ":")) sameAddress = true;
+        }
+        toggle.setText(run ? "Stop server" : "Start server");
+        toggle.setEnabled(run || network);
+        status.setText(run ? "Running: " + ServerService.startedName + "\n" + url : "Server is stopped");
+        show(!network, networkNote);
+        show(run && network && (!sameAddress || !Shares.name(this).equals(ServerService.startedName)), restartNote, restart);
+        show(run && !getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()), batteryNote, battery);
     }
     private View foldersPage() {
         LinearLayout l = column();
@@ -125,7 +163,7 @@ public class MainActivity extends AppCompatActivity {
             String n = name.getText().toString().trim();
             if (n.isEmpty()) return;
             Shares.prefs(this).edit().putString("name", n).apply();
-            Toast.makeText(this, ServerService.url == null ? "Saved" : "Saved. Restart the server to apply.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, ServerService.url == null ? "Saved" : "Saved. Restart from the Server tab to apply.", Toast.LENGTH_SHORT).show();
         }));
         ScrollView s = new ScrollView(this);
         s.addView(l);
@@ -157,21 +195,26 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void refresh() {
-        boolean run = ServerService.url != null;
-        toggle.setText(run ? "Stop server" : "Start server");
-        status.setText(run ? "Running: " + Shares.name(this) + "\n" + ServerService.url : "Server is stopped");
+        updateServerTab();
         list.removeAllViews();
         if (Shares.on(this, "media")) list.addView(text("All videos, music and pictures"));
         if (Shares.on(this, "all")) for (File f : Shares.volumes(this)) list.addView(text("Storage: " + f.getPath()));
         for (String path : Shares.folders(this)) {
-            TextView t = text(path + (Shares.on(this, "selected") ? "" : "  (not shared: Selected folders is off)") + "\nTap to remove");
-            t.setOnClickListener(v -> {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(text(path + (Shares.on(this, "selected") ? "" : "  (not shared: Selected folders is off)")),
+                new LinearLayout.LayoutParams(0, -2, 1));
+            MaterialButton remove = new MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle);
+            remove.setText("\u2715");
+            remove.setContentDescription("Remove " + path);
+            remove.setOnClickListener(v -> {
                 Set<String> f = Shares.folders(this);
                 f.remove(path);
                 Shares.prefs(this).edit().putStringSet("folders", f).apply();
                 refresh();
             });
-            list.addView(t);
+            row.addView(remove, new LinearLayout.LayoutParams(-2, -2));
+            list.addView(row);
         }
         if (list.getChildCount() == 0) list.addView(text("Nothing is shared yet."));
     }

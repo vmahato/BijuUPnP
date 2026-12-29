@@ -31,13 +31,24 @@ final class UpnpServer {
         uuid = "uuid:" + id;
     }
 
+    /** Wi-Fi, hotspot and Ethernet IPv4 addresses (never mobile data). */
+    static List<Map.Entry<NetworkInterface, InetAddress>> lans() {
+        List<Map.Entry<NetworkInterface, InetAddress>> out = new ArrayList<>();
+        try {
+            for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!n.isUp() || !n.getName().matches("(wlan|swlan|softap|ap|eth).*")) continue;
+                for (InetAddress a : Collections.list(n.getInetAddresses()))
+                    if (a instanceof Inet4Address) out.add(new AbstractMap.SimpleEntry<>(n, a));
+            }
+        } catch (SocketException ignored) {}
+        return out;
+    }
+
     void start() throws IOException {
-        for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-            if (!n.isUp() || !n.getName().matches("(wlan|swlan|ap|eth).*")) continue;
-            for (InetAddress a : Collections.list(n.getInetAddresses()))
-                if (a instanceof Inet4Address && ip == null) { ip = a; nif = n; }
-        }
-        if (ip == null) throw new IOException("Connect to Wi-Fi or LAN first");
+        List<Map.Entry<NetworkInterface, InetAddress>> lans = lans();
+        if (lans.isEmpty()) throw new IOException("Connect to Wi-Fi or turn on Hotspot first");
+        nif = lans.get(0).getKey();
+        ip = lans.get(0).getValue();
         try { http = new ServerSocket(8200, 50, ip); } catch (IOException e) { http = new ServerSocket(0, 50, ip); }
         base = "http://" + ip.getHostAddress() + ":" + http.getLocalPort();
         ssdp = new MulticastSocket(1900);
@@ -51,10 +62,10 @@ final class UpnpServer {
 
     void stop() {
         running = false;
+        try { http.close(); } catch (IOException ignored) {}
         new Thread(() -> {
             announce("ssdp:byebye");
             ssdp.close();
-            try { http.close(); } catch (IOException ignored) {}
             pool.shutdownNow();
         }).start();
     }

@@ -8,7 +8,9 @@ import android.widget.Toast;
 
 public class ServerService extends Service {
     static String url;               // null when stopped
+    static String startedName;
     static Runnable listener;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private UpnpServer server;
     private WifiManager.MulticastLock multicast;
     private WifiManager.WifiLock wifi;
@@ -26,12 +28,30 @@ public class ServerService extends Service {
             .addAction(new Notification.Action.Builder(null, "Stop", stop).build()).build();
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, n);
-        if (server == null) try {
-            WifiManager w = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
-            multicast = w.createMulticastLock("upnp"); multicast.acquire();
-            wifi = w.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "upnp"); wifi.acquire();
-            wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "upnp:srv"); wake.acquire();
+        if (i != null && "RESTART".equals(i.getAction()) && server != null) {
+            server.stop();
+            server = null;
+            url = null;
+            // Short delay so the old "goodbye" message goes out before the new "alive"
+            handler.postDelayed(this::startServer, 1000);
+            if (listener != null) listener.run();
+        } else startServer();
+        return START_STICKY;
+    }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        WifiManager w = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+        multicast = w.createMulticastLock("upnp"); multicast.acquire();
+        wifi = w.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "upnp"); wifi.acquire();
+        wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "upnp:srv"); wake.acquire();
+    }
+
+    private void startServer() {
+        if (server != null) return;
+        try {
             UpnpServer s = new UpnpServer(getApplicationContext());
+            startedName = Shares.name(this);
             s.start();
             server = s;
             url = s.base;
@@ -40,10 +60,10 @@ public class ServerService extends Service {
             Toast.makeText(this, "Could not start: " + e.getMessage(), Toast.LENGTH_LONG).show();
             stopSelf();
         }
-        return START_STICKY;
     }
 
     @Override public void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
         if (server != null) server.stop();
         if (multicast != null && multicast.isHeld()) multicast.release();
         if (wifi != null && wifi.isHeld()) wifi.release();
