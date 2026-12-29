@@ -5,6 +5,8 @@ A UPnP media server for Android. Share videos, music and pictures with devices o
 ## Features
 - Start/stop the server, with a notification Stop button; runs in the background
 - Share all storage, selected folders and/or all media; optional hidden files
+- Warnings for no Wi-Fi/Hotspot and battery optimisation; one-tap restart when needed
+- Remove shared folders with one tap
 - Editable server name; Material theme
 - Android 8.0 or later; one APK for all devices
 
@@ -16,7 +18,9 @@ A UPnP media server for Android. Share videos, music and pictures with devices o
 
 Share only on trusted networks: anyone on the same network can browse your shared files.
 If the server stops with the screen off, set the app's battery use to Unrestricted.
-Restart the server after changing networks or the server name.
+If you change networks or the server name, tap **Restart server**.
+
+See [CHANGELOG.md](CHANGELOG.md) for what's new.
 
 ## Signing key setup (once)
 In Termux (skip the first line on a PC with OpenSSL):
@@ -46,6 +50,9 @@ Push to the repo, or use **Actions > Build APK > Run workflow**.
 Use Gradle 8.7 and JDK 17. Choose **Build > Generate Signed App Bundle / APK > APK**, select `my.keystore`,
 enter the password and alias `vmahato`, and pick **release**.
 Local builds have version code 101. To install over a newer GitHub build, raise the `'1'` in `app/build.gradle`.
+
+## Releasing an update
+Add a new `## ` section at the **top** of `CHANGELOG.md`, then commit and push. It appears in the GitHub release.
 
 ## Code map
 - `Shares.java`: options and sharing rules
