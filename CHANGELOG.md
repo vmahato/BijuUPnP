@@ -1,4 +1,8 @@
-## What's new in 1.2.0-beta.1
+## What's new in 1.2.0-beta.2
+- About screen with the app version and repository link
+- "Auto check for updates" moved below the port number
+
+## 1.2.0-beta.1
 - The server restarts automatically after a network change or reconnection
 - New "Auto check for updates" option (on by default)
 

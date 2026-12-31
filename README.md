@@ -12,6 +12,7 @@ A UPnP media server for Android. Share videos, music and pictures with devices o
 - Notice when a new version is released
 - Automatic server restart after network changes
 - Optional automatic update check
+- About screen with version and repository link
 - Editable server name; Material theme
 - Android 7.0 or later; one APK for all devices
 
