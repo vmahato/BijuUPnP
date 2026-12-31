@@ -45,6 +45,16 @@ final class UpnpServer {
     }
 
     void start() throws IOException {
+        try { open(); }
+        catch (IOException e) { // release anything half-opened so a retry can succeed
+            running = false;
+            if (http != null) try { http.close(); } catch (IOException ignored) {}
+            if (ssdp != null) ssdp.close();
+            pool.shutdownNow();
+            throw e;
+        }
+    }
+    private void open() throws IOException {
         List<Map.Entry<NetworkInterface, InetAddress>> lans = lans();
         if (lans.isEmpty()) throw new IOException("Connect to Wi-Fi or turn on Hotspot first");
         nif = lans.get(0).getKey();

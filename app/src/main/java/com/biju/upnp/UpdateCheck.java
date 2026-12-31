@@ -29,12 +29,13 @@ final class UpdateCheck {
         }).start();
     }
 
+    /** Handles versions like 1.2.0 and 1.2.0-beta.1; a final release is newer than its beta. */
     private static boolean isNewer(String a, String b) {
-        String[] x = a.split("\\."), y = b.split("\\.");
+        String[] x = a.split("-")[0].split("\\."), y = b.split("-")[0].split("\\.");
         for (int i = 0; i < Math.max(x.length, y.length); i++) {
             int m = i < x.length ? Integer.parseInt(x[i]) : 0, n = i < y.length ? Integer.parseInt(y[i]) : 0;
             if (m != n) return m > n;
         }
-        return false;
+        return !a.contains("-") && b.contains("-");
     }
 }

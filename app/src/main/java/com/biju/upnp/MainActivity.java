@@ -28,6 +28,7 @@ public class MainActivity extends AppCompatActivity {
         public void run() { updateServerTab(); handler.postDelayed(this, 2000); }
     };
     private LinearLayout list;
+    private MaterialButton update;
     private MaterialSwitch selectedSwitch;
 
     @Override protected void onCreate(Bundle b) {
@@ -36,19 +37,13 @@ public class MainActivity extends AppCompatActivity {
         TextView title = text("Biju's UPnP");
         title.setTextSize(22);
         root.addView(title);
-        MaterialButton update = compact(new MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle));
+        update = compact(new MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle));
         update.setVisibility(View.GONE);
         update.setOnClickListener(v -> {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(UpdateCheck.PAGE))); }
             catch (ActivityNotFoundException e) { Toast.makeText(this, "No web browser found", Toast.LENGTH_SHORT).show(); }
         });
         root.addView(update);
-        try {
-            UpdateCheck.run(getPackageManager().getPackageInfo(getPackageName(), 0).versionName, latest -> runOnUiThread(() -> {
-                update.setText("New update available: v" + latest + " \u2197");
-                update.setVisibility(View.VISIBLE);
-            }));
-        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {}
         TabLayout tabs = new TabLayout(this);
         root.addView(tabs);
         ViewPager2 pager = new ViewPager2(this); // swipe left/right between tabs
@@ -69,6 +64,7 @@ public class MainActivity extends AppCompatActivity {
         int[] icons = {R.drawable.ic_server, R.drawable.ic_folder, R.drawable.ic_settings};
         new TabLayoutMediator(tabs, pager, (tab, position) -> tab.setIcon(icons[position]).setContentDescription(names[position])).attach();
         setContentView(root);
+        checkUpdate();
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
         else if (!hasStorage()) askStorage();
     }
@@ -78,6 +74,17 @@ public class MainActivity extends AppCompatActivity {
         super.onRequestPermissionsResult(code, p, r);
         if (code == 2 && !hasStorage()) askStorage();
         refresh();
+    }
+
+    private void checkUpdate() {
+        if (!Shares.on(this, "updates")) { update.setVisibility(View.GONE); return; }
+        try {
+            UpdateCheck.run(getPackageManager().getPackageInfo(getPackageName(), 0).versionName, latest -> runOnUiThread(() -> {
+                if (!Shares.on(this, "updates")) return;
+                update.setText("New update available: v" + latest + " \u2197");
+                update.setVisibility(View.VISIBLE);
+            }));
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {}
     }
 
     private boolean hasStorage() {
@@ -138,7 +145,7 @@ public class MainActivity extends AppCompatActivity {
         return row;
     }
     private void saved() {
-        Toast.makeText(this, ServerService.url == null ? "Saved" : "Saved. Restart from the Server tab to apply.", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, !ServerService.active ? "Saved" : "Saved. Restart from the Server tab to apply.", Toast.LENGTH_SHORT).show();
     }
 
     private View serverPage() {
@@ -148,7 +155,7 @@ public class MainActivity extends AppCompatActivity {
         status.setGravity(Gravity.CENTER);
         toggle = button("Start server", v -> {
             Intent i = new Intent(this, ServerService.class);
-            if (ServerService.url != null) stopService(i);
+            if (ServerService.active) stopService(i);
             else if (!hasStorage()) askStorage();
             else ContextCompat.startForegroundService(this, i);
         });
@@ -176,17 +183,13 @@ public class MainActivity extends AppCompatActivity {
     }
     private void updateServerTab() {
         String url = ServerService.url;
-        boolean run = url != null, network = false, sameAddress = false;
-        for (Map.Entry<?, java.net.InetAddress> e : UpnpServer.lans()) {
-            network = true;
-            if (run && url.startsWith("http://" + e.getValue().getHostAddress() + ":")) sameAddress = true;
-        }
-        toggle.setText(run ? "Stop server" : "Start server");
-        toggle.setEnabled(run || network);
-        status.setText(run ? "Running: " + ServerService.startedName + "\n" + url : "Server is stopped");
+        boolean run = url != null, active = ServerService.active, network = !UpnpServer.lans().isEmpty();
+        toggle.setText(active ? "Stop server" : "Start server");
+        toggle.setEnabled(active || network);
+        status.setText(run ? "Running: " + ServerService.startedName + "\n" + url : active ? "Waiting for network. The server will restart automatically." : "Server is stopped");
         show(!network, networkNote);
-        show(run && network && (!sameAddress || !Shares.name(this).equals(ServerService.startedName) || Shares.port(this) != ServerService.startedPort), restartNote, restart);
-        show(run && !getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()), batteryNote, battery);
+        show(run && network && (!Shares.name(this).equals(ServerService.startedName) || Shares.port(this) != ServerService.startedPort), restartNote, restart);
+        show(active && !getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()), batteryNote, battery);
     }
     private View foldersPage() {
         LinearLayout l = column();
@@ -199,13 +202,13 @@ public class MainActivity extends AppCompatActivity {
     }
     private View optionsPage() {
         LinearLayout l = column();
-        String[][] options = {{"all", "All storage folders"}, {"selected", "Selected folders"}, {"media", "All media files"}, {"hidden", "Show hidden files and folders"}};
+        String[][] options = {{"all", "All storage folders"}, {"selected", "Selected folders"}, {"media", "All media files"}, {"hidden", "Show hidden files and folders"}, {"updates", "Auto check for updates"}};
         for (String[] o : options) {
             MaterialSwitch s = new MaterialSwitch(this);
             if (o[0].equals("selected")) selectedSwitch = s;
             s.setText(o[1]); s.setPadding(0, 24, 0, 24);
             s.setChecked(Shares.on(this, o[0]));
-            s.setOnCheckedChangeListener((v, checked) -> { Shares.prefs(this).edit().putBoolean(o[0], checked).apply(); refresh(); });
+            s.setOnCheckedChangeListener((v, checked) -> { Shares.prefs(this).edit().putBoolean(o[0], checked).apply(); if (o[0].equals("updates")) checkUpdate(); refresh(); });
             l.addView(s);
         }
         l.addView(text("Server name"));
