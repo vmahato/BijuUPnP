@@ -10,6 +10,8 @@ A UPnP media server for Android. Share videos, music and pictures with devices o
 - Swipe left or right to switch tabs
 - Custom port number (default 8200)
 - Notice when a new version is released
+- Automatic server restart after network changes
+- Optional automatic update check
 - Editable server name; Material theme
 - Android 7.0 or later; one APK for all devices
 
@@ -21,7 +23,7 @@ A UPnP media server for Android. Share videos, music and pictures with devices o
 
 Share only on trusted networks: anyone on the same network can browse your shared files.
 If the server stops with the screen off, set the app's battery use to Unrestricted.
-If you change networks or the server name or port, tap **Restart server**.
+The server restarts by itself after a network change. If you change the server name or port, tap **Restart server**.
 
 See [CHANGELOG.md](CHANGELOG.md) for what's new.
 
@@ -38,7 +40,7 @@ See [CHANGELOG.md](CHANGELOG.md) for what's new.
 ## Privacy
 - No account, ads, analytics or tracking.
 - Your files and settings are not uploaded to any server.
-- When the app opens, it asks GitHub for the latest release. GitHub receives your IP address as with any web request.
+- If **Auto check for updates** is on (the default), the app asks GitHub for the latest release when it opens. GitHub receives your IP address as with any web request.
 - While the server runs, anyone on the same network can browse and play shared files. Traffic is not encrypted, so use trusted networks only.
 
 ## Supported Android versions
@@ -56,3 +58,6 @@ See [CHANGELOG.md](CHANGELOG.md) for what's new.
 - `UpnpServer.java`: discovery, browsing, streaming
 - `MainActivity.java`: the three tabs
 - `ServerService.java`: background service and notification
+
+## License
+[GNU General Public License v3.0](LICENSE)

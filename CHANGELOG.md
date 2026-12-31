@@ -1,4 +1,8 @@
-## What's new in 1.1.1
+## What's new in 1.2.0-beta.1
+- The server restarts automatically after a network change or reconnection
+- New "Auto check for updates" option (on by default)
+
+## 1.1.1
 - Notice in the app when a newer release is available
 - Android 7.0 and 7.1 support
 
