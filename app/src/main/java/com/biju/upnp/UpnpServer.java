@@ -208,7 +208,7 @@ final class UpnpServer {
         from = Math.max(0, Math.min(from, all.size()));
         int to = count > 0 ? (int) Math.min((long) from + count, all.size()) : all.size();
         String didl = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">"
-            + String.join("", all.subList(from, to)) + "</DIDL-Lite>";
+            + android.text.TextUtils.join("", all.subList(from, to)) + "</DIDL-Lite>";
         return "<Result>" + x(didl) + "</Result><NumberReturned>" + (to - from) + "</NumberReturned><TotalMatches>" + all.size() + "</TotalMatches><UpdateID>1</UpdateID>";
     }
     private void media(String id, List<String> out) {

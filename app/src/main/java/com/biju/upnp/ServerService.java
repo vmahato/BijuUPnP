@@ -5,6 +5,7 @@ import android.content.pm.ServiceInfo;
 import android.net.wifi.WifiManager;
 import android.os.*;
 import android.widget.Toast;
+import androidx.core.app.NotificationCompat;
 
 public class ServerService extends Service {
     static String url;               // null when stopped
@@ -21,12 +22,12 @@ public class ServerService extends Service {
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
         if (i != null && "STOP".equals(i.getAction())) { stopSelf(); return START_NOT_STICKY; }
-        getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("srv", "Server", NotificationManager.IMPORTANCE_LOW));
+        if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("srv", "Server", NotificationManager.IMPORTANCE_LOW));
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, ServerService.class).setAction("STOP"), PendingIntent.FLAG_IMMUTABLE);
-        Notification n = new Notification.Builder(this, "srv").setSmallIcon(R.drawable.ic_fg).setContentTitle(Shares.name(this))
+        Notification n = new NotificationCompat.Builder(this, "srv").setSmallIcon(R.drawable.ic_fg).setContentTitle(Shares.name(this))
             .setContentText("Media server is running").setContentIntent(open).setOngoing(true)
-            .addAction(new Notification.Action.Builder(null, "Stop", stop).build()).build();
+            .setPriority(NotificationCompat.PRIORITY_LOW).addAction(0, "Stop", stop).build();
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, n);
         if (i != null && "RESTART".equals(i.getAction()) && server != null) {

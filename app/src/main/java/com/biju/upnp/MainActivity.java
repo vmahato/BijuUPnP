@@ -6,6 +6,7 @@ import android.os.*;
 import android.provider.Settings;
 import android.view.*;
 import android.widget.*;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.ViewPager2;
 import com.google.android.material.tabs.TabLayoutMediator;
@@ -35,6 +36,19 @@ public class MainActivity extends AppCompatActivity {
         TextView title = text("Biju's UPnP");
         title.setTextSize(22);
         root.addView(title);
+        MaterialButton update = compact(new MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle));
+        update.setVisibility(View.GONE);
+        update.setOnClickListener(v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(UpdateCheck.PAGE))); }
+            catch (ActivityNotFoundException e) { Toast.makeText(this, "No web browser found", Toast.LENGTH_SHORT).show(); }
+        });
+        root.addView(update);
+        try {
+            UpdateCheck.run(getPackageManager().getPackageInfo(getPackageName(), 0).versionName, latest -> runOnUiThread(() -> {
+                update.setText("New update available: v" + latest + " \u2197");
+                update.setVisibility(View.VISIBLE);
+            }));
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {}
         TabLayout tabs = new TabLayout(this);
         root.addView(tabs);
         ViewPager2 pager = new ViewPager2(this); // swipe left/right between tabs
@@ -136,11 +150,11 @@ public class MainActivity extends AppCompatActivity {
             Intent i = new Intent(this, ServerService.class);
             if (ServerService.url != null) stopService(i);
             else if (!hasStorage()) askStorage();
-            else startForegroundService(i);
+            else ContextCompat.startForegroundService(this, i);
         });
         networkNote = text("\u26A0 Connect to Wi-Fi or turn on Hotspot.");
         restartNote = text("\u26A0 Restart the server to apply changes.");
-        restart = compact(button("Restart server", v -> startForegroundService(new Intent(this, ServerService.class).setAction("RESTART"))));
+        restart = compact(button("Restart server", v -> ContextCompat.startForegroundService(this, new Intent(this, ServerService.class).setAction("RESTART"))));
         batteryNote = text("\u26A0 Battery optimisation is on. The server may stop in the background. Disable it for this app.");
         battery = compact(button("Disable battery optimisation", v -> openBatterySetting()));
         for (View view : new View[]{networkNote, status, toggle, restartNote, restart, batteryNote, battery}) {
