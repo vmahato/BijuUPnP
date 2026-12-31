@@ -45,4 +45,6 @@ jobs:
           fi
           # Newest section of CHANGELOG.md becomes the "What's new" text
           awk '/^## /{n++} n==1' CHANGELOG.md > notes.md
-          gh release create "$TAG" out/*.apk --target "$GITHUB_SHA" --title "Biju's UPnP $TAG" --notes-file notes.md
+          PRE=""
+          case "$VERSION" in *-*) PRE="--prerelease" ;; esac  # e.g. 1.2.0-beta.1
+          gh release create "$TAG" out/*.apk --target "$GITHUB_SHA" --title "Biju's UPnP $TAG" --notes-file notes.md $PRE
