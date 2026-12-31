@@ -36,7 +36,11 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout root = column();
         TextView title = text("Biju's UPnP");
         title.setTextSize(22);
-        root.addView(title);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        bar.addView(iconButton(R.drawable.ic_info, "About", v -> showAbout()), new LinearLayout.LayoutParams(-2, -2));
+        root.addView(bar);
         update = compact(new MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle));
         update.setVisibility(View.GONE);
         update.setOnClickListener(v -> {
@@ -148,6 +152,51 @@ public class MainActivity extends AppCompatActivity {
         Toast.makeText(this, !ServerService.active ? "Saved" : "Saved. Restart from the Server tab to apply.", Toast.LENGTH_SHORT).show();
     }
 
+    private MaterialSwitch option(String key, String label) {
+        MaterialSwitch s = new MaterialSwitch(this);
+        if (key.equals("selected")) selectedSwitch = s;
+        s.setText(label);
+        s.setPadding(0, 24, 0, 24);
+        s.setChecked(Shares.on(this, key));
+        s.setOnCheckedChangeListener((v, checked) -> {
+            Shares.prefs(this).edit().putBoolean(key, checked).apply();
+            if (key.equals("updates")) checkUpdate();
+            refresh();
+        });
+        return s;
+    }
+
+    private MaterialButton iconButton(int icon, String label, View.OnClickListener action) {
+        MaterialButton b = new MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle);
+        b.setIconResource(icon);
+        b.setIconPadding(0);
+        b.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
+        b.setContentDescription(label);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        int p = (int) (12 * getResources().getDisplayMetrics().density);
+        b.setPadding(p, 0, p, 0);
+        b.setOnClickListener(action);
+        return b;
+    }
+
+    private void showAbout() {
+        String version = "";
+        try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (android.content.pm.PackageManager.NameNotFoundException ignored) {}
+        LinearLayout l = column();
+        l.addView(text("Version " + version));
+        MaterialButton repo = compact(button("GitHub repository", v -> openLink("https://github.com/vmahato/BijuUPnP")));
+        repo.setIconResource(R.drawable.ic_code);
+        l.addView(repo);
+        new MaterialAlertDialogBuilder(this).setTitle("Biju's UPnP").setView(l).setPositiveButton("Close", null).show();
+    }
+
+    private void openLink(String url) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
+        catch (ActivityNotFoundException e) { Toast.makeText(this, "No web browser found", Toast.LENGTH_SHORT).show(); }
+    }
+
     private View serverPage() {
         LinearLayout l = column();
         l.setGravity(Gravity.CENTER);
@@ -202,15 +251,8 @@ public class MainActivity extends AppCompatActivity {
     }
     private View optionsPage() {
         LinearLayout l = column();
-        String[][] options = {{"all", "All storage folders"}, {"selected", "Selected folders"}, {"media", "All media files"}, {"hidden", "Show hidden files and folders"}, {"updates", "Auto check for updates"}};
-        for (String[] o : options) {
-            MaterialSwitch s = new MaterialSwitch(this);
-            if (o[0].equals("selected")) selectedSwitch = s;
-            s.setText(o[1]); s.setPadding(0, 24, 0, 24);
-            s.setChecked(Shares.on(this, o[0]));
-            s.setOnCheckedChangeListener((v, checked) -> { Shares.prefs(this).edit().putBoolean(o[0], checked).apply(); if (o[0].equals("updates")) checkUpdate(); refresh(); });
-            l.addView(s);
-        }
+        String[][] options = {{"all", "All storage folders"}, {"selected", "Selected folders"}, {"media", "All media files"}, {"hidden", "Show hidden files and folders"}};
+        for (String[] o : options) l.addView(option(o[0], o[1]));
         l.addView(text("Server name"));
         EditText name = new EditText(this);
         name.setSingleLine();
@@ -233,6 +275,7 @@ public class MainActivity extends AppCompatActivity {
             Shares.prefs(this).edit().putInt("port", n).apply();
             saved();
         }));
+        l.addView(option("updates", "Auto check for updates"));
         ScrollView s = new ScrollView(this);
         s.addView(l);
         return s;
