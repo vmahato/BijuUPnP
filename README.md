@@ -9,8 +9,9 @@ A UPnP media server for Android. Share videos, music and pictures with devices o
 - Remove shared folders with one tap
 - Swipe left or right to switch tabs
 - Custom port number (default 8200)
+- Notice when a new version is released
 - Editable server name; Material theme
-- Android 8.0 or later; one APK for all devices
+- Android 7.0 or later; one APK for all devices
 
 ## Install and use
 1. Download the APK from **Releases** and install it.
@@ -24,34 +25,31 @@ If you change networks or the server name or port, tap **Restart server**.
 
 See [CHANGELOG.md](CHANGELOG.md) for what's new.
 
-## Signing key setup (once)
-In Termux (skip the first line on a PC with OpenSSL):
-
-    pkg install openssl-tool
-    openssl req -x509 -newkey rsa:2048 -nodes -days 10000 -subj "/CN=vmahato" -keyout key.pem -out cert.pem
-    openssl pkcs12 -export -inkey key.pem -in cert.pem -name vmahato -out my.keystore
-    base64 my.keystore | tr -d '\n' > my.keystore.txt
-    rm key.pem cert.pem
-
-Back up `my.keystore` and its password outside Termux. Never commit or share them.
-
-Add these in the repo under **Settings > Secrets and variables > Actions**:
-
-| Secret | Value |
+## Permissions
+| Permission | Why |
 |---|---|
-| `KEYSTORE_BASE64` | contents of `my.keystore.txt` |
-| `KEYSTORE_PASSWORD` | export password |
-| `KEY_ALIAS` | `vmahato` |
+| All files access (Android 11+) or Storage (Android 7 to 10) | Read the media you share |
+| Notifications | Show the running server and its Stop button |
+| Internet, network and Wi-Fi state | Serve files on your network and check for updates |
+| Wi-Fi multicast | Let other devices discover the server |
+| Foreground service, wake lock | Keep serving in the background |
+| Ignore battery optimisation | Only if you choose to disable it |
 
-## Build with GitHub Actions
-Push to the repo, or use **Actions > Build APK > Run workflow**.
-- With secrets: signed release APK, published to **Releases** (default branch only).
-- Without secrets (e.g. forks): test APK under the run's **Artifacts** only. Each build has a different key, so uninstall before installing another.
+## Privacy
+- No account, ads, analytics or tracking.
+- Your files and settings are not uploaded to any server.
+- When the app opens, it asks GitHub for the latest release. GitHub receives your IP address as with any web request.
+- While the server runs, anyone on the same network can browse and play shared files. Traffic is not encrypted, so use trusted networks only.
 
-## Build with Android Studio
-Use Gradle 8.7 and JDK 17. Choose **Build > Generate Signed App Bundle / APK > APK**, select `my.keystore`,
-enter the password and alias `vmahato`, and pick **release**.
-Local builds have version code 101. To install over a newer GitHub build, raise the `'1'` in `app/build.gradle`.
+## Supported Android versions
+- Minimum: Android 7.0 (API 24)
+- Highest targeted: Android 14 (API 34). Newer versions should work but are not guaranteed.
+
+## Tech stack
+- Java 17, Android SDK
+- Material Components (Material 3), ViewPager2
+- UPnP: SSDP discovery, HTTP streaming and ContentDirectory written in the app, with no UPnP library
+- Gradle 8.7, Android Gradle Plugin 8.5.2, GitHub Actions
 
 ## Code map
 - `Shares.java`: options and sharing rules
