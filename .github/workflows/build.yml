@@ -21,10 +21,12 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           mkdir out
+          VERSION=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" app/build.gradle)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/my.keystore"
             KEYSTORE_FILE="$RUNNER_TEMP/my.keystore" gradle assembleRelease --no-daemon
-            cp app/build/outputs/apk/release/app-release.apk out/BijuUPnP-1.0.$((100 + GITHUB_RUN_NUMBER)).apk
+            cp app/build/outputs/apk/release/app-release.apk "out/BijuUPnP-$VERSION.apk"
           else
             gradle assembleDebug --no-daemon
             cp app/build/outputs/apk/debug/app-debug.apk out/BijuUPnP-test.apk
@@ -36,8 +38,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.$((100 + GITHUB_RUN_NUMBER))"
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG is already released. Raise versionName to publish a new one."
+            exit 0
+          fi
           # Newest section of CHANGELOG.md becomes the "What's new" text
           awk '/^## /{n++} n==1' CHANGELOG.md > notes.md
-          gh release create "$TAG" out/*.apk --target "$GITHUB_SHA" --title "Biju's UPnP $TAG" --notes-file notes.md \
-            || gh release upload "$TAG" out/*.apk --clobber
+          gh release create "$TAG" out/*.apk --target "$GITHUB_SHA" --title "Biju's UPnP $TAG" --notes-file notes.md
