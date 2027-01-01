@@ -1,4 +1,8 @@
-## What's new in 1.2.0-beta.2
+## What's new in 1.2.0-beta.3
+- Options grouped into Server and App, with a new card design
+- Redesigned About screen with update status and GitHub link
+
+## 1.2.0-beta.2
 - About screen with the app version and repository link
 - "Auto check for updates" moved below the port number
 
