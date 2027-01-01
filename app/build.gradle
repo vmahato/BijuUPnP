@@ -8,7 +8,7 @@ android {
         targetSdk 34
         // 100 + GitHub run number, so a new repo still counts as an upgrade
         versionCode 100 + (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
-        versionName '1.2.0-beta.2' // raise this for every new release
+        versionName '1.2.0-beta.3' // raise this for every new release
     }
     // Your key comes from environment variables. No key is stored in the project.
     def ks = System.getenv('KEYSTORE_FILE')

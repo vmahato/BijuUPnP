@@ -6,6 +6,13 @@ import android.os.*;
 import android.provider.Settings;
 import android.view.*;
 import android.widget.*;
+import android.graphics.Color;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
+import com.google.android.material.shape.CornerFamily;
+import com.google.android.material.shape.ShapeAppearanceModel;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.ViewPager2;
@@ -41,7 +48,7 @@ public class MainActivity extends AppCompatActivity {
         bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         bar.addView(iconButton(R.drawable.ic_info, "About", v -> showAbout()), new LinearLayout.LayoutParams(-2, -2));
         root.addView(bar);
-        update = compact(new MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle));
+        update = compact(new MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle));
         update.setVisibility(View.GONE);
         update.setOnClickListener(v -> {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(UpdateCheck.PAGE))); }
@@ -83,8 +90,8 @@ public class MainActivity extends AppCompatActivity {
     private void checkUpdate() {
         if (!Shares.on(this, "updates")) { update.setVisibility(View.GONE); return; }
         try {
-            UpdateCheck.run(getPackageManager().getPackageInfo(getPackageName(), 0).versionName, latest -> runOnUiThread(() -> {
-                if (!Shares.on(this, "updates")) return;
+            UpdateCheck.run(getPackageManager().getPackageInfo(getPackageName(), 0).versionName, (latest, newer) -> runOnUiThread(() -> {
+                if (!newer || !Shares.on(this, "updates")) return;
                 update.setText("New update available: v" + latest + " \u2197");
                 update.setVisibility(View.VISIBLE);
             }));
@@ -131,43 +138,12 @@ public class MainActivity extends AppCompatActivity {
         return view;
     }
 
-    /** Text field with a save icon button on its right. */
-    private View inputRow(EditText input, String label, View.OnClickListener onSave) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
-        MaterialButton save = button("", onSave);
-        save.setIconResource(R.drawable.ic_save);
-        save.setIconPadding(0);
-        save.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
-        save.setContentDescription(label);
-        save.setMinWidth(0);
-        save.setMinimumWidth(0);
-        int p = (int) (12 * getResources().getDisplayMetrics().density);
-        save.setPadding(p, 0, p, 0);
-        row.addView(save, new LinearLayout.LayoutParams(-2, -2));
-        return row;
-    }
     private void saved() {
         Toast.makeText(this, !ServerService.active ? "Saved" : "Saved. Restart from the Server tab to apply.", Toast.LENGTH_SHORT).show();
     }
 
-    private MaterialSwitch option(String key, String label) {
-        MaterialSwitch s = new MaterialSwitch(this);
-        if (key.equals("selected")) selectedSwitch = s;
-        s.setText(label);
-        s.setPadding(0, 24, 0, 24);
-        s.setChecked(Shares.on(this, key));
-        s.setOnCheckedChangeListener((v, checked) -> {
-            Shares.prefs(this).edit().putBoolean(key, checked).apply();
-            if (key.equals("updates")) checkUpdate();
-            refresh();
-        });
-        return s;
-    }
-
     private MaterialButton iconButton(int icon, String label, View.OnClickListener action) {
-        MaterialButton b = new MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle);
+        MaterialButton b = new MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle);
         b.setIconResource(icon);
         b.setIconPadding(0);
         b.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
@@ -180,16 +156,75 @@ public class MainActivity extends AppCompatActivity {
         return b;
     }
 
+    private String installedVersion() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (android.content.pm.PackageManager.NameNotFoundException e) { return "0"; }
+    }
+
     private void showAbout() {
-        String version = "";
-        try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
-        catch (android.content.pm.PackageManager.NameNotFoundException ignored) {}
+        BottomSheetDialog sheet = new BottomSheetDialog(this);
         LinearLayout l = column();
-        l.addView(text("Version " + version));
-        MaterialButton repo = compact(button("GitHub repository", v -> openLink("https://github.com/vmahato/BijuUPnP")));
-        repo.setIconResource(R.drawable.ic_code);
-        l.addView(repo);
-        new MaterialAlertDialogBuilder(this).setTitle("Biju's UPnP").setView(l).setPositiveButton("Close", null).show();
+        l.setPadding(dp(16), dp(24), dp(16), dp(24));
+        l.addView(label("Biju's UPnP", 24, false, true));
+        l.addView(label("Media server", 14, true, false));
+
+        LinearLayout info = column();
+        info.setPadding(dp(16), dp(16), dp(16), dp(16));
+        info.addView(label("Version", 14, true, false));
+        TextView number = label(installedVersion(), 26, false, true);
+        number.setPadding(0, dp(8), 0, dp(12));
+        info.addView(number);
+        View line = new View(this);
+        line.setBackgroundColor(color(com.google.android.material.R.attr.colorOutlineVariant));
+        info.addView(line, new LinearLayout.LayoutParams(-1, dp(1)));
+        TextView state = label("", 14, false, true);
+        state.setPadding(0, dp(12), 0, 0);
+        info.addView(state);
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-1, -2);
+        gap.topMargin = dp(16);
+        l.addView(card(info, 20, 20), gap);
+        if (!Shares.on(this, "updates")) state.setText("Update checks are off");
+        else {
+            state.setText("Checking for updates\u2026");
+            UpdateCheck.run(installedVersion(), (latest, newer) -> runOnUiThread(() -> {
+                if (latest == null) state.setText("Could not check for updates");
+                else if (!newer) state.setText("Up to date");
+                else {
+                    state.setText("New update available: " + latest + " \u2197");
+                    state.setTextColor(color(androidx.appcompat.R.attr.colorPrimary));
+                    state.setOnClickListener(v -> openLink(UpdateCheck.PAGE));
+                }
+            }));
+        }
+
+        l.addView(category("Official links"));
+        LinearLayout link = new LinearLayout(this);
+        link.setGravity(Gravity.CENTER_VERTICAL);
+        link.setPadding(dp(16), dp(16), dp(16), dp(16));
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_code);
+        icon.setColorFilter(color(androidx.appcompat.R.attr.colorPrimary));
+        link.addView(icon);
+        TextView name = label("GitHub", 16, false, true);
+        name.setPadding(dp(12), 0, 0, 0);
+        link.addView(name);
+        MaterialCardView tile = card(link, 16, 16);
+        tile.setOnClickListener(v -> openLink("https://github.com/vmahato/BijuUPnP"));
+        l.addView(tile);
+
+        MaterialButton close = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        close.setText("Close");
+        close.setOnClickListener(v -> sheet.dismiss());
+        LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(-1, dp(56));
+        wide.topMargin = dp(20);
+        l.addView(close, wide);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(l);
+        sheet.setContentView(scroll);
+        sheet.getBehavior().setSkipCollapsed(true);
+        sheet.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+        sheet.show();
     }
 
     private void openLink(String url) {
@@ -251,35 +286,126 @@ public class MainActivity extends AppCompatActivity {
     }
     private View optionsPage() {
         LinearLayout l = column();
-        String[][] options = {{"all", "All storage folders"}, {"selected", "Selected folders"}, {"media", "All media files"}, {"hidden", "Show hidden files and folders"}};
-        for (String[] o : options) l.addView(option(o[0], o[1]));
-        l.addView(text("Server name"));
-        EditText name = new EditText(this);
-        name.setSingleLine();
-        name.setText(Shares.name(this));
-        l.addView(inputRow(name, "Save name", v -> {
-            String n = name.getText().toString().trim();
-            if (n.isEmpty()) return;
+        l.addView(category("Server"));
+        String[][] options = {{"all", "All storage folders", "Share everything on internal storage and SD card"},
+            {"selected", "Selected folders", "Share the folders added in the Folders tab"},
+            {"media", "All media files", "Share all videos, music and pictures"},
+            {"hidden", "Hidden files and folders", "Show and allow hidden items"}};
+        List<View> rows = new ArrayList<>();
+        for (String[] o : options) rows.add(switchRow(o[0], o[1], o[2]));
+        rows.add(valueRow("Server name", () -> Shares.name(this), false, n -> {
+            if (n.isEmpty()) return false;
             Shares.prefs(this).edit().putString("name", n).apply();
-            saved();
+            return true;
         }));
-        l.addView(text("Port number (1024 to 65535)"));
-        EditText port = new EditText(this);
-        port.setSingleLine();
-        port.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        port.setText(String.valueOf(Shares.port(this)));
-        l.addView(inputRow(port, "Save port", v -> {
+        rows.add(valueRow("Port number", () -> String.valueOf(Shares.port(this)), true, value -> {
             int n = 0;
-            try { n = Integer.parseInt(port.getText().toString().trim()); } catch (NumberFormatException ignored) {}
-            if (n < 1024 || n > 65535) { port.setError("Enter 1024 to 65535"); return; }
+            try { n = Integer.parseInt(value); } catch (NumberFormatException ignored) {}
+            if (n < 1024 || n > 65535) return false;
             Shares.prefs(this).edit().putInt("port", n).apply();
-            saved();
+            return true;
         }));
-        l.addView(option("updates", "Auto check for updates"));
+        addGroup(l, rows);
+        l.addView(category("App"));
+        addGroup(l, Collections.singletonList(switchRow("updates", "Auto check for updates", "Look for a new release on GitHub")));
         ScrollView s = new ScrollView(this);
         s.addView(l);
         return s;
     }
+
+    private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+    private int color(int attr) { return MaterialColors.getColor(this, attr, Color.GRAY); }
+
+    private TextView label(String s, int sp, boolean secondary, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color(secondary ? com.google.android.material.R.attr.colorOnSurfaceVariant : com.google.android.material.R.attr.colorOnSurface));
+        if (bold) t.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        return t;
+    }
+    private TextView category(String s) {
+        TextView t = label(s, 14, true, true);
+        t.setPadding(dp(16), dp(16), dp(16), dp(12));
+        return t;
+    }
+    private MaterialCardView card(View content, int topRadius, int bottomRadius) {
+        MaterialCardView c = new MaterialCardView(this);
+        c.setCardBackgroundColor(color(com.google.android.material.R.attr.colorSurfaceContainerHigh));
+        c.setStrokeWidth(0);
+        c.setCardElevation(0);
+        c.setShapeAppearanceModel(ShapeAppearanceModel.builder()
+            .setTopLeftCorner(CornerFamily.ROUNDED, dp(topRadius)).setTopRightCorner(CornerFamily.ROUNDED, dp(topRadius))
+            .setBottomLeftCorner(CornerFamily.ROUNDED, dp(bottomRadius)).setBottomRightCorner(CornerFamily.ROUNDED, dp(bottomRadius)).build());
+        c.addView(content);
+        return c;
+    }
+    /** Cards with large outer corners and small inner corners. */
+    private void addGroup(LinearLayout parent, List<View> rows) {
+        for (int i = 0; i < rows.size(); i++) {
+            MaterialCardView c = card(rows.get(i), i == 0 ? 24 : 6, i == rows.size() - 1 ? 24 : 6);
+            View row = rows.get(i);
+            c.setOnClickListener(v -> row.performClick());
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+            p.bottomMargin = dp(3);
+            parent.addView(c, p);
+        }
+    }
+    private LinearLayout row(String title, TextView subtitle, View end) {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(dp(20), dp(14), dp(16), dp(14));
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.addView(label(title, 17, false, true));
+        texts.addView(subtitle);
+        r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+        p.leftMargin = dp(12);
+        r.addView(end, p);
+        return r;
+    }
+    private View switchRow(String key, String title, String summary) {
+        MaterialSwitch s = new MaterialSwitch(this);
+        if (key.equals("selected")) selectedSwitch = s;
+        s.setContentDescription(title);
+        s.setChecked(Shares.on(this, key));
+        s.setOnCheckedChangeListener((v, checked) -> {
+            Shares.prefs(this).edit().putBoolean(key, checked).apply();
+            if (key.equals("updates")) checkUpdate();
+            refresh();
+        });
+        LinearLayout r = row(title, label(summary, 14, true, false), s);
+        r.setOnClickListener(v -> s.toggle());
+        return r;
+    }
+    private View valueRow(String title, Supplier value, boolean number, Saver saver) {
+        TextView current = label(value.get(), 14, true, false);
+        LinearLayout r = row(title, current, label("\u203A", 24, false, false));
+        r.setOnClickListener(v -> {
+            EditText input = new EditText(this);
+            input.setSingleLine();
+            if (number) input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            input.setText(value.get());
+            FrameLayout box = new FrameLayout(this);
+            box.setPadding(dp(20), dp(8), dp(20), 0);
+            box.addView(input);
+            new MaterialAlertDialogBuilder(this).setTitle(title).setView(box)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (d, w) -> {
+                    if (!saver.save(input.getText().toString().trim())) {
+                        Toast.makeText(this, number ? "Enter 1024 to 65535" : "Name cannot be empty", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    current.setText(value.get());
+                    saved();
+                    refresh();
+                }).show();
+        });
+        return r;
+    }
+    private interface Supplier { String get(); }
+    private interface Saver { boolean save(String value); }
 
     /** Simple folder chooser; dir == null lists storage volumes. */
     private void pick(File dir) {
@@ -315,7 +441,7 @@ public class MainActivity extends AppCompatActivity {
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.addView(text(path + (Shares.on(this, "selected") ? "" : "  (not shared: Selected folders is off)")),
                 new LinearLayout.LayoutParams(0, -2, 1));
-            MaterialButton remove = new MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle);
+            MaterialButton remove = new MaterialButton(this, null, androidx.appcompat.R.attr.borderlessButtonStyle);
             remove.setText("\u2715");
             remove.setContentDescription("Remove " + path);
             remove.setOnClickListener(v -> {
